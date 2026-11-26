@@ -1,0 +1,60 @@
+---
+import { completeMercadoPagoReturn, isMercadoPago } from "@ia-erp/medusa-mercadopago-storefront/core"
+import Base from "../../layouts/Base.astro"
+import { sdkMercadoPago } from "../../lib/mercadopago"
+import { COOKIE_CARRO, borrarCarro, carroActual } from "../../lib/tienda"
+
+// Mercado Pago devuelve aquí al comprador (return_url del backend: <tienda>/checkout/mercadopago?session={session_id}).
+// Si el pago está aprobado se completa el carro y se muestra el pedido; si sigue pendiente (efectivo, o el aviso aún
+// no llega) la página reintenta sola; si fue rechazado, vuelve al pago.
+const MAX_INTENTOS = 12
+const sesion = Astro.url.searchParams.get("session") ?? ""
+const intento = Math.max(0, Number(Astro.url.searchParams.get("intento") ?? 0) || 0)
+
+let estado: "procesando" | "pendiente" | "efectivo" | "sin-carro" | "error-pedido" = "procesando"
+
+if (!Astro.cookies.get(COOKIE_CARRO)?.value) {
+  estado = "sin-carro"
+} else {
+  const carro = await carroActual(Astro.cookies)
+  const propia = carro?.payment_collection?.payment_sessions?.some(
+    (s) => isMercadoPago(s.provider_id) && s.data?.session_id === sesion
+  )
+  if (!carro || !propia) return Astro.redirect("/carro")
+
+  const r = await completeMercadoPagoReturn({ sdk: sdkMercadoPago, cartId: carro.id, attempts: 2, delayMs: 1500 })
+  if (r.type === "order") {
+    borrarCarro(Astro.cookies)
+    return Astro.redirect(`/pedido/${r.order.id}`)
+  }
+  if (r.type === "error" && r.reason === "rejected") return Astro.redirect("/checkout?error=rechazado")
+  if (r.type === "error") estado = "error-pedido"
+  else if (r.paymentStatusDetail === "pending_waiting_payment") estado = "efectivo"
+  else estado = intento >= MAX_INTENTOS ? "pendiente" : "procesando"
+}
+
+const reintento =
+  estado === "procesando" ? `/checkout/mercadopago?${new URLSearchParams({ session: sesion, intento: String(intento + 1) })}` : null
+
+const textos = {
+  procesando: ["Confirmando tu pago…", "Mercado Pago está confirmando tu pago. Esta página se actualiza sola."],
+  pendiente: ["Tu pago está pendiente", "Mercado Pago aún no aprueba el pago. Te avisaremos por correo cuando se confirme tu pedido."],
+  efectivo: ["Falta pagar en efectivo", "Completa el pago con el comprobante que te dio Mercado Pago. Cuando se acredite, confirmaremos tu pedido por correo."],
+  "sin-carro": ["Recibimos tu pago", "Te enviaremos la confirmación del pedido por correo en cuanto Mercado Pago lo apruebe."],
+  "error-pedido": ["No pudimos completar tu pedido", "Mercado Pago aprobó el pago, pero la tienda no pudo crear el pedido. Escríbenos con el comprobante de Mercado Pago."],
+} as const
+const [titulo, texto] = textos[estado]
+---
+
+<Base titulo="Mercado Pago" sinCarro>
+  {reintento && <meta slot="head" http-equiv="refresh" content={`4;url=${reintento}`} />}
+  <div class="estado">
+    <h1>{titulo}</h1>
+    <p class="suave">{texto}</p>
+    {reintento ? <a href={reintento}>Revisar ahora</a> : <a href="/">Volver a la tienda</a>}
+  </div>
+</Base>
+
+<style>
+  .estado { text-align: center; max-width: 32rem; margin: 3rem auto; display: grid; gap: .75rem; }
+</style>

@@ -1,0 +1,46 @@
+---
+import Base from "../layouts/Base.astro"
+import { sdk } from "../lib/medusa"
+import { region } from "../lib/tienda"
+import { dinero } from "../lib/formato"
+
+const r = await region()
+const { products } = await sdk.store.product.list({
+  region_id: r.id,
+  limit: 24,
+  fields: "id,title,handle,thumbnail,*variants.calculated_price",
+})
+const precio = (p: (typeof products)[number]) => {
+  const montos = (p.variants ?? [])
+    .map((v) => v.calculated_price?.calculated_amount)
+    .filter((m): m is number => typeof m === "number")
+  return montos.length ? Math.min(...montos) : null
+}
+const conPrecio = products.filter((p) => precio(p) !== null)
+---
+
+<Base>
+  <h1>Productos</h1>
+  {conPrecio.length === 0 && <p class="suave">Todavía no hay productos con precio en {r.currency_code?.toUpperCase()}.</p>}
+  <ul class="grilla">
+    {
+      conPrecio.map((p) => (
+        <li>
+          <a href={`/productos/${p.handle}`} class="producto">
+            {p.thumbnail ? <img src={p.thumbnail} alt="" loading="lazy" width="400" height="400" /> : <div class="sinfoto" />}
+            <span class="nombre">{p.title}</span>
+            <span class="precio">{dinero(precio(p), r.currency_code)}</span>
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</Base>
+
+<style>
+  .grilla { list-style: none; padding: 0; margin: 0; display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); }
+  .producto { display: grid; gap: .4rem; text-decoration: none; background: #fff; border: 1px solid var(--borde); border-radius: .75rem; padding: .75rem; }
+  img, .sinfoto { width: 100%; aspect-ratio: 1; object-fit: contain; background: #f2f2f4; border-radius: .5rem; }
+  .nombre { font-weight: 600; }
+  .precio { color: var(--suave); }
+</style>

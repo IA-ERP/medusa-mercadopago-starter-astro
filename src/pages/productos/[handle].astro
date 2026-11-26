@@ -1,0 +1,65 @@
+---
+import Base from "../../layouts/Base.astro"
+import { sdk } from "../../lib/medusa"
+import { region } from "../../lib/tienda"
+import { dinero } from "../../lib/formato"
+
+const r = await region()
+const { products } = await sdk.store.product.list({
+  handle: Astro.params.handle,
+  region_id: r.id,
+  fields: "id,title,description,thumbnail,*images,*options,*options.values,*variants,*variants.options,*variants.calculated_price",
+})
+const p = products[0]
+if (!p) return new Response(null, { status: 404, statusText: "No encontrado" })
+const variantes = (p.variants ?? []).filter((v) => typeof v.calculated_price?.calculated_amount === "number")
+const nombreVariante = (v: (typeof variantes)[number]) =>
+  (v.options ?? []).map((o) => o.value).join(" / ") || v.title || "Única"
+---
+
+<Base titulo={p.title}>
+  <div class="ficha">
+    <div class="fotos">
+      {p.thumbnail && <img src={p.thumbnail} alt={p.title} width="600" height="600" />}
+    </div>
+    <div>
+      <h1>{p.title}</h1>
+      {p.description && <p class="suave">{p.description}</p>}
+      {variantes.length === 0 ? (
+        <p class="aviso error">Este producto no tiene precio en {r.currency_code?.toUpperCase()}.</p>
+      ) : (
+        <form method="post" action="/api/carro/agregar" class="comprar">
+          {variantes.length > 1 ? (
+            <label>
+              Variante
+              <select name="variant_id" required>
+                {variantes.map((v) => (
+                  <option value={v.id}>
+                    {nombreVariante(v)} — {dinero(v.calculated_price?.calculated_amount, r.currency_code)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <>
+              <input type="hidden" name="variant_id" value={variantes[0].id} />
+              <p class="precio">{dinero(variantes[0].calculated_price?.calculated_amount, r.currency_code)}</p>
+            </>
+          )}
+          <label>
+            Cantidad
+            <input type="number" name="cantidad" value="1" min="1" max="99" required />
+          </label>
+          <button class="boton" type="submit">Agregar al carro</button>
+        </form>
+      )}
+    </div>
+  </div>
+</Base>
+
+<style>
+  .ficha { display: grid; gap: 2rem; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); align-items: start; }
+  .fotos img { width: 100%; height: auto; background: #fff; border: 1px solid var(--borde); border-radius: .75rem; }
+  .comprar { display: grid; gap: 1rem; max-width: 22rem; margin-top: 1rem; }
+  .precio { font-size: 1.4rem; font-weight: 700; margin: 0; }
+</style>

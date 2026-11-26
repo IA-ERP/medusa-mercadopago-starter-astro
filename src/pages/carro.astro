@@ -1,0 +1,60 @@
+---
+import Base from "../layouts/Base.astro"
+import Resumen from "../components/Resumen.astro"
+import { carroActual } from "../lib/tienda"
+
+const carro = await carroActual(Astro.cookies)
+const items = carro?.items ?? []
+---
+
+<Base titulo="Carro">
+  <h1>Tu carro</h1>
+  {
+    !carro || items.length === 0 ? (
+      <p class="suave">Tu carro está vacío. <a href="/">Ver productos</a></p>
+    ) : (
+      <div class="carro">
+        <ul class="lineas">
+          {items.map((i) => (
+            <li class="tarjeta linea">
+              {i.thumbnail && <img src={i.thumbnail} alt="" width="72" height="72" />}
+              <div class="detalle">
+                <strong>{i.product_title ?? i.title}</strong>
+                <form method="post" action="/api/carro/linea" class="cantidad">
+                  <input type="hidden" name="linea_id" value={i.id} />
+                  <label>
+                    Cantidad
+                    <input type="number" name="cantidad" value={i.quantity} min="0" max="99" />
+                  </label>
+                  <button class="enlace" type="submit">Actualizar</button>
+                </form>
+                <form method="post" action="/api/carro/linea">
+                  <input type="hidden" name="linea_id" value={i.id} />
+                  <input type="hidden" name="cantidad" value="0" />
+                  <button class="enlace" type="submit">Quitar</button>
+                </form>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <div class="lado">
+          <Resumen carro={carro} />
+          <a class="boton" href="/checkout">Ir a pagar</a>
+        </div>
+      </div>
+    )
+  }
+</Base>
+
+<style>
+  .carro { display: grid; gap: 2rem; grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem); align-items: start; }
+  @media (max-width: 760px) { .carro { grid-template-columns: 1fr; } }
+  .lineas { list-style: none; padding: 0; margin: 0; display: grid; gap: .75rem; }
+  .linea { display: flex; gap: 1rem; align-items: center; }
+  .linea img { object-fit: contain; background: #f2f2f4; border-radius: .5rem; }
+  .detalle { display: grid; gap: .5rem; flex: 1; }
+  .cantidad { display: flex; gap: .75rem; align-items: end; }
+  .cantidad input { width: 5rem; }
+  .lado { display: grid; gap: 1rem; }
+  .lado .boton { text-align: center; }
+</style>

@@ -1,0 +1,122 @@
+---
+import Base from "../../layouts/Base.astro"
+import Resumen from "../../components/Resumen.astro"
+import { sdk } from "../../lib/medusa"
+import { carroActual } from "../../lib/tienda"
+import { dinero } from "../../lib/formato"
+
+const carro = await carroActual(Astro.cookies)
+if (!carro || !(carro.items?.length ?? 0)) return Astro.redirect("/carro")
+
+const editar = Astro.url.searchParams.get("editar")
+const error = Astro.url.searchParams.get("error")
+const d = carro.shipping_address
+const tieneDatos = !!(carro.email && d?.address_1)
+const tieneEnvio = (carro.shipping_methods?.length ?? 0) > 0
+const paso = !tieneDatos || editar === "datos" ? "datos" : !tieneEnvio || editar === "envio" ? "envio" : "pago"
+
+// Sólo opciones con precio en la moneda del carro (Medusa también devuelve las de otras monedas, sin monto).
+const opciones =
+  paso === "envio"
+    ? (await sdk.store.fulfillment.listCartOptions({ cart_id: carro.id })).shipping_options.filter(
+        (o) => typeof o.amount === "number"
+      )
+    : []
+
+const mensajes: Record<string, string> = {
+  datos: "Revisa tu correo y dirección: faltan datos obligatorios.",
+  envio: "No pudimos guardar el envío elegido. Elige otra opción.",
+  rechazado: "Mercado Pago no aprobó el pago. Puedes intentarlo de nuevo con otra tarjeta u otro medio de pago.",
+  mercadopago: "No pudimos conectar con Mercado Pago. Inténtalo de nuevo en unos segundos.",
+  "sin-mercadopago": "Mercado Pago no está habilitado en la región de esta tienda.",
+}
+---
+
+<Base titulo="Pagar">
+  <h1>Pagar</h1>
+  {error && mensajes[error] && <p class="aviso error" role="alert">{mensajes[error]}</p>}
+  <div class="checkout">
+    <div class="pasos">
+      <section class="tarjeta">
+        <h2>1. Tus datos</h2>
+        {
+          paso === "datos" ? (
+            <form method="post" action="/api/checkout/datos" class="campos">
+              <label>Correo<input type="email" name="email" required autocomplete="email" value={carro.email ?? ""} /></label>
+              <label>Teléfono<input type="tel" name="phone" autocomplete="tel" value={d?.phone ?? ""} /></label>
+              <label>Nombre<input name="first_name" required autocomplete="given-name" value={d?.first_name ?? ""} /></label>
+              <label>Apellido<input name="last_name" required autocomplete="family-name" value={d?.last_name ?? ""} /></label>
+              <label>Dirección<input name="address_1" required autocomplete="street-address" value={d?.address_1 ?? ""} /></label>
+              <label>Ciudad o comuna<input name="city" required autocomplete="address-level2" value={d?.city ?? ""} /></label>
+              <label>Región o provincia<input name="province" autocomplete="address-level1" value={d?.province ?? ""} /></label>
+              <label>Código postal<input name="postal_code" autocomplete="postal-code" value={d?.postal_code ?? ""} /></label>
+              <div><button class="boton" type="submit">Continuar</button></div>
+            </form>
+          ) : (
+            <p class="suave">
+              {carro.email} · {d?.first_name} {d?.last_name}, {d?.address_1}, {d?.city}
+              <a class="enlace" href="/checkout?editar=datos">Cambiar</a>
+            </p>
+          )
+        }
+      </section>
+
+      <section class="tarjeta">
+        <h2>2. Envío</h2>
+        {
+          paso === "envio" ? (
+            opciones.length === 0 ? (
+              <p class="aviso error">No hay opciones de envío para esta dirección.</p>
+            ) : (
+              <form method="post" action="/api/checkout/envio" class="opciones">
+                {opciones.map((o, i) => (
+                  <label class="opcion">
+                    <input type="radio" name="option_id" value={o.id} checked={i === 0} />
+                    <span>{o.name}</span>
+                    <span>{dinero(o.amount, carro.currency_code)}</span>
+                  </label>
+                ))}
+                <div><button class="boton" type="submit">Continuar</button></div>
+              </form>
+            )
+          ) : tieneEnvio ? (
+            <p class="suave">
+              {carro.shipping_methods?.[0]?.name}
+              <a class="enlace" href="/checkout?editar=envio">Cambiar</a>
+            </p>
+          ) : (
+            <p class="suave">Primero completa tus datos.</p>
+          )
+        }
+      </section>
+
+      <section class="tarjeta">
+        <h2>3. Pago</h2>
+        {
+          paso === "pago" ? (
+            <form method="post" action="/api/checkout/pagar">
+              <p class="suave">
+                Pagas en Mercado Pago con tarjeta de crédito o débito (también en cuotas), efectivo o dinero en tu cuenta.
+                Al terminar vuelves a esta tienda.
+              </p>
+              <button class="boton mp" type="submit">Pagar con Mercado Pago</button>
+            </form>
+          ) : (
+            <p class="suave">Completa los pasos anteriores.</p>
+          )
+        }
+      </section>
+    </div>
+    <Resumen carro={carro} />
+  </div>
+</Base>
+
+<style>
+  .checkout { display: grid; gap: 2rem; grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem); align-items: start; }
+  @media (max-width: 760px) { .checkout { grid-template-columns: 1fr; } }
+  .pasos { display: grid; gap: 1rem; }
+  h2 { font-size: 1.1rem; margin: 0 0 .75rem; }
+  .opciones { display: grid; gap: .6rem; }
+  .opcion { display: grid; grid-template-columns: auto 1fr auto; gap: .75rem; align-items: center; border: 1px solid var(--borde); border-radius: .5rem; padding: .7rem .9rem; font-size: 1rem; }
+  .enlace { margin-left: .5rem; }
+</style>

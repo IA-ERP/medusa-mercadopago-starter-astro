@@ -1,0 +1,27 @@
+---
+import type { HttpTypes } from "@medusajs/types"
+import { dinero } from "../lib/formato"
+
+interface Props {
+  carro: HttpTypes.StoreCart
+}
+const { carro } = Astro.props
+const m = (n: number | null | undefined) => dinero(n ?? 0, carro.currency_code)
+---
+
+<div class="tarjeta">
+  {
+    (carro.items ?? []).map((i) => (
+      <div class="fila">
+        <span>
+          {i.quantity} × {i.product_title ?? i.title}
+          {i.variant_title && i.variant_title !== "Default" && <span class="suave"> · {i.variant_title}</span>}
+        </span>
+        <span>{m(i.total)}</span>
+      </div>
+    ))
+  }
+  <div class="fila suave"><span>Subtotal</span><span>{m(carro.item_total)}</span></div>
+  {(carro.shipping_methods?.length ?? 0) > 0 && <div class="fila suave"><span>Envío</span><span>{m(carro.shipping_total)}</span></div>}
+  <div class="fila total"><span>Total</span><span>{m(carro.total)}</span></div>
+</div>

@@ -1,0 +1,69 @@
+---
+import { NOMBRE_TIENDA } from "astro:env/server"
+import { carroActual, cantidadItems } from "../lib/tienda"
+
+interface Props {
+  titulo?: string
+  sinCarro?: boolean
+}
+const { titulo, sinCarro } = Astro.props
+const carro = sinCarro ? null : await carroActual(Astro.cookies)
+const n = cantidadItems(carro)
+---
+
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{titulo ? `${titulo} · ${NOMBRE_TIENDA}` : NOMBRE_TIENDA}</title>
+    <slot name="head" />
+  </head>
+  <body>
+    <header class="cabecera">
+      <a class="marca" href="/">{NOMBRE_TIENDA}</a>
+      <a class="carro" href="/carro">Carro{n > 0 && <span class="burbuja">{n}</span>}</a>
+    </header>
+    <main class="contenido"><slot /></main>
+    <footer class="pie">
+      Pagos con <strong>Mercado Pago</strong> · Hecho con Medusa y Astro
+    </footer>
+  </body>
+</html>
+
+<style is:global>
+  :root {
+    --tinta: #1d1d1f;
+    --suave: #6b6b70;
+    --borde: #e4e4e7;
+    --fondo: #fafafa;
+    --acento: #009ee3;
+    --error: #c0262d;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--tinta);
+    background: var(--fondo);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  a { color: inherit; }
+  .cabecera { display: flex; justify-content: space-between; align-items: center; padding: 1rem 1.5rem; background: #fff; border-bottom: 1px solid var(--borde); }
+  .marca { font-weight: 700; font-size: 1.15rem; text-decoration: none; }
+  .carro { text-decoration: none; display: inline-flex; gap: .4rem; align-items: center; }
+  .burbuja { background: var(--tinta); color: #fff; border-radius: 999px; font-size: .75rem; padding: .1rem .5rem; }
+  .contenido { max-width: 72rem; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
+  .pie { text-align: center; color: var(--suave); font-size: .85rem; padding: 2rem 1rem; border-top: 1px solid var(--borde); }
+  h1 { font-size: 1.6rem; margin: 0 0 1.25rem; }
+  .boton { display: inline-block; background: var(--tinta); color: #fff; border: 0; border-radius: .5rem; padding: .8rem 1.4rem; font-size: 1rem; cursor: pointer; text-decoration: none; }
+  .boton.mp { background: var(--acento); }
+  .boton:disabled { opacity: .5; cursor: not-allowed; }
+  .enlace { background: none; border: 0; color: var(--suave); text-decoration: underline; cursor: pointer; padding: 0; font-size: .9rem; }
+  .tarjeta { background: #fff; border: 1px solid var(--borde); border-radius: .75rem; padding: 1.25rem; }
+  .aviso { border-radius: .5rem; padding: .8rem 1rem; margin-bottom: 1rem; background: #eef8fd; }
+  .aviso.error { background: #fdecec; color: var(--error); }
+  label { display: grid; gap: .3rem; font-size: .9rem; }
+  input, select { font: inherit; padding: .6rem .7rem; border: 1px solid var(--borde); border-radius: .5rem; background: #fff; }
+  .campos { display: grid; gap: .9rem; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
+  .fila { display: flex; justify-content: space-between; gap: 1rem; padding: .35rem 0; }
+  .total { font-weight: 700; border-top: 1px solid var(--borde); margin-top: .5rem; padding-top: .75rem; }
+  .suave { color: var(--suave); }
+</style>
