@@ -1,6 +1,10 @@
 node_modules/
-dist/
-.astro/
-.env
-.env.*
-!.env.example
+**/dist/
+**/.astro/
+**/.medusa/
+.turbo
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.template
+.DS_Store

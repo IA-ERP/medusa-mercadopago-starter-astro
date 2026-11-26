@@ -1,29 +1,35 @@
 {
   "name": "medusa-mercadopago-starter-astro",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "type": "module",
-  "description": "Tienda Astro para Medusa v2 con Mercado Pago Checkout Pro (Argentina, Brasil, Chile, Colombia, México, Perú y Uruguay).",
   "license": "MIT",
-  "scripts": {
-    "dev": "astro dev --port 4321",
-    "build": "astro check && astro build",
-    "preview": "astro preview --port 4321",
-    "start": "node ./dist/server/entry.mjs",
-    "check": "astro check"
-  },
+  "description": "Medusa v2 (backend y admin) + tienda Astro con Mercado Pago Checkout Pro (Argentina, Brasil, Chile, Colombia, México, Perú y Uruguay).",
+  "packageManager": "pnpm@10.11.1",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.23.4"
   },
-  "dependencies": {
-    "@astrojs/node": "^11.1.14",
-    "@ia-erp/medusa-mercadopago-storefront": "^0.1.1",
-    "@medusajs/js-sdk": "^2.23.1",
-    "astro": "^7.4.13"
+  "scripts": {
+    "dev": "pnpm -r dev",
+    "build": "pnpm -r build",
+    "lint": "turbo lint",
+    "test": "turbo test",
+    "backend:dev": "turbo dev --filter=@dtc/backend",
+    "storefront:dev": "turbo dev --filter=@dtc/storefront"
+  },
+  "pnpm": {
+    "overrides": {
+      "@types/react": "^19.3.0",
+      "@types/react-dom": "^19.3.0",
+      "tsconfig-paths": "^4.2.0"
+    }
   },
   "devDependencies": {
-    "@astrojs/check": "^0.9.12",
-    "@medusajs/types": "^2.23.1",
-    "typescript": "^5.9.3"
+    "@medusajs/eslint-plugin": "2.23.0",
+    "eslint": "^9.39.4",
+    "jiti": "^2.7.0",
+    "prettier": "^3.2.5",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "turbo": "^2.0.14"
   }
 }

@@ -1,0 +1,29 @@
+{
+  "name": "@dtc/storefront",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Tienda Astro para Medusa v2 con Mercado Pago Checkout Pro (Argentina, Brasil, Chile, Colombia, México, Perú y Uruguay).",
+  "license": "MIT",
+  "scripts": {
+    "dev": "astro dev --port 4321",
+    "build": "astro check && astro build",
+    "preview": "astro preview --port 4321",
+    "start": "node ./dist/server/entry.mjs",
+    "check": "astro check"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@astrojs/node": "^11.1.14",
+    "@ia-erp/medusa-mercadopago-storefront": "^0.1.1",
+    "@medusajs/js-sdk": "2.23.0",
+    "astro": "^7.4.13"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@medusajs/types": "2.23.0",
+    "typescript": "^5.9.3"
+  }
+}
