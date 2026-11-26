@@ -8,7 +8,7 @@ if (!/^order_[A-Za-z0-9]+$/.test(id)) return new Response(null, { status: 404 })
 let pedido
 try {
   ;({ order: pedido } = await sdk.store.order.retrieve(id, {
-    fields: "id,display_id,email,currency_code,total,shipping_total,item_total,created_at,*items,*shipping_address",
+    fields: "id,display_id,email,currency_code,total,shipping_total,item_total,created_at,*items",
   }))
 } catch {
   return new Response(null, { status: 404 })

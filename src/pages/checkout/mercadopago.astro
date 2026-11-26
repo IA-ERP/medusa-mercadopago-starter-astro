@@ -2,7 +2,7 @@
 import { completeMercadoPagoReturn, isMercadoPago } from "@ia-erp/medusa-mercadopago-storefront/core"
 import Base from "../../layouts/Base.astro"
 import { sdkMercadoPago } from "../../lib/mercadopago"
-import { COOKIE_CARRO, borrarCarro, carroActual } from "../../lib/tienda"
+import { COOKIE_CARRO, borrarCarro, leerCarro } from "../../lib/tienda"
 
 // Mercado Pago devuelve aquí al comprador (return_url del backend: <tienda>/checkout/mercadopago?session={session_id}).
 // Si el pago está aprobado se completa el carro y se muestra el pedido; si sigue pendiente (efectivo, o el aviso aún
@@ -16,7 +16,9 @@ let estado: "procesando" | "pendiente" | "efectivo" | "sin-carro" | "error-pedid
 if (!Astro.cookies.get(COOKIE_CARRO)?.value) {
   estado = "sin-carro"
 } else {
-  const carro = await carroActual(Astro.cookies)
+  // Sin filtrar los carros completados: el aviso de Mercado Pago pudo crear el pedido antes de que volviera el
+  // comprador, y completar de nuevo un carro ya completado devuelve ese mismo pedido.
+  const carro = await leerCarro(Astro.cookies)
   const propia = carro?.payment_collection?.payment_sessions?.some(
     (s) => isMercadoPago(s.provider_id) && s.data?.session_id === sesion
   )
@@ -40,7 +42,7 @@ const textos = {
   procesando: ["Confirmando tu pago…", "Mercado Pago está confirmando tu pago. Esta página se actualiza sola."],
   pendiente: ["Tu pago está pendiente", "Mercado Pago aún no aprueba el pago. Te avisaremos por correo cuando se confirme tu pedido."],
   efectivo: ["Falta pagar en efectivo", "Completa el pago con el comprobante que te dio Mercado Pago. Cuando se acredite, confirmaremos tu pedido por correo."],
-  "sin-carro": ["Recibimos tu pago", "Te enviaremos la confirmación del pedido por correo en cuanto Mercado Pago lo apruebe."],
+  "sin-carro": ["Gracias por volver", "Si completaste el pago en Mercado Pago, te enviaremos la confirmación del pedido por correo en cuanto se apruebe."],
   "error-pedido": ["No pudimos completar tu pedido", "Mercado Pago aprobó el pago, pero la tienda no pudo crear el pedido. Escríbenos con el comprobante de Mercado Pago."],
 } as const
 const [titulo, texto] = textos[estado]

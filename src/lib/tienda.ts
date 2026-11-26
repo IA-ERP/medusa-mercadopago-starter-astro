@@ -37,20 +37,29 @@ export const CAMPOS_CARRO =
   "*items,*items.variant,*items.product,*shipping_address,*shipping_methods," +
   "*payment_collection,*payment_collection.payment_sessions"
 
-export async function carroActual(cookies: AstroCookies): Promise<HttpTypes.StoreCart | null> {
+// Lee el carro de la cookie tal cual (también si ya se completó). La cookie sólo se borra si Medusa dice que el
+// carro no existe: un corte del backend no debe vaciar el carro del comprador.
+export async function leerCarro(cookies: AstroCookies): Promise<HttpTypes.StoreCart | null> {
   const id = cookies.get(COOKIE_CARRO)?.value
   if (!id) return null
   try {
     const { cart } = await sdk.store.cart.retrieve(id, { fields: CAMPOS_CARRO })
-    if (cart.completed_at) {
-      borrarCarro(cookies)
-      return null
-    }
     return cart
-  } catch {
+  } catch (e) {
+    if ((e as { status?: number })?.status === 404) borrarCarro(cookies)
+    else throw e
+    return null
+  }
+}
+
+// Carro en curso: uno ya completado (pedido creado) ya no sirve para comprar.
+export async function carroActual(cookies: AstroCookies): Promise<HttpTypes.StoreCart | null> {
+  const cart = await leerCarro(cookies)
+  if (cart?.completed_at) {
     borrarCarro(cookies)
     return null
   }
+  return cart
 }
 
 export async function carroOCrear(cookies: AstroCookies): Promise<HttpTypes.StoreCart> {

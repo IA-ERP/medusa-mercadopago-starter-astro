@@ -7,7 +7,7 @@ interface Props {
   sinCarro?: boolean
 }
 const { titulo, sinCarro } = Astro.props
-const carro = sinCarro ? null : await carroActual(Astro.cookies)
+const carro = sinCarro ? null : await carroActual(Astro.cookies).catch(() => null)
 const n = cantidadItems(carro)
 ---
 

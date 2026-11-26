@@ -10,10 +10,10 @@ export const POST: APIRoute = async ({ cookies, redirect }) => {
   if (!carro?.email || !carro.shipping_address || !(carro.shipping_methods?.length ?? 0)) {
     return redirect("/checkout", 303)
   }
-  const { payment_providers } = await sdk.store.payment.listPaymentProviders({ region_id: carro.region_id! })
-  const proveedor = payment_providers.find((p) => isMercadoPago(p.id))?.id
-  if (!proveedor) return redirect("/checkout?error=sin-mercadopago", 303)
   try {
+    const { payment_providers } = await sdk.store.payment.listPaymentProviders({ region_id: carro.region_id! })
+    const proveedor = payment_providers.find((p) => isMercadoPago(p.id))?.id
+    if (!proveedor) return redirect("/checkout?error=sin-mercadopago", 303)
     const { approvalUrl } = await ensureMercadoPagoSession({ cart: carro, sdk: sdkMercadoPago, providerId: proveedor })
     return new Response(null, { status: 303, headers: { Location: approvalUrl } })
   } catch (e) {

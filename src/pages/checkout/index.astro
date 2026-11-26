@@ -18,14 +18,15 @@ const paso = !tieneDatos || editar === "datos" ? "datos" : !tieneEnvio || editar
 // Sólo opciones con precio en la moneda del carro (Medusa también devuelve las de otras monedas, sin monto).
 const opciones =
   paso === "envio"
-    ? (await sdk.store.fulfillment.listCartOptions({ cart_id: carro.id })).shipping_options.filter(
-        (o) => typeof o.amount === "number"
-      )
+    ? (
+        await sdk.store.fulfillment.listCartOptions({ cart_id: carro.id }).catch(() => ({ shipping_options: [] }))
+      ).shipping_options.filter((o) => typeof o.amount === "number")
     : []
 
 const mensajes: Record<string, string> = {
   datos: "Revisa tu correo y dirección: faltan datos obligatorios.",
   envio: "No pudimos guardar el envío elegido. Elige otra opción.",
+  guardar: "No pudimos guardar tus datos. Inténtalo de nuevo.",
   rechazado: "Mercado Pago no aprobó el pago. Puedes intentarlo de nuevo con otra tarjeta u otro medio de pago.",
   mercadopago: "No pudimos conectar con Mercado Pago. Inténtalo de nuevo en unos segundos.",
   "sin-mercadopago": "Mercado Pago no está habilitado en la región de esta tienda.",
@@ -94,7 +95,7 @@ const mensajes: Record<string, string> = {
         <h2>3. Pago</h2>
         {
           paso === "pago" ? (
-            <form method="post" action="/api/checkout/pagar">
+            <form method="post" action="/api/checkout/pagar" onsubmit="this.querySelector('button').disabled = true">
               <p class="suave">
                 Pagas en Mercado Pago con tarjeta de crédito o débito (también en cuotas), efectivo o dinero en tu cuenta.
                 Al terminar vuelves a esta tienda.

@@ -1,0 +1,13 @@
+---
+import Base from "../layouts/Base.astro"
+---
+
+<Base titulo="Error" sinCarro>
+  <div class="estado">
+    <h1>La tienda no está disponible en este momento</h1>
+    <p class="suave">Inténtalo de nuevo en unos minutos. Tu carro sigue guardado.</p>
+    <a href="/">Volver a la tienda</a>
+  </div>
+</Base>
+
+<style>.estado { text-align: center; margin: 3rem auto; display: grid; gap: .75rem; }</style>

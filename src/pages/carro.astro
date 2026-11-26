@@ -5,10 +5,16 @@ import { carroActual } from "../lib/tienda"
 
 const carro = await carroActual(Astro.cookies)
 const items = carro?.items ?? []
+const error = Astro.url.searchParams.get("error")
+const mensajes: Record<string, string> = {
+  agregar: "No pudimos agregar el producto (puede que no quede stock). Inténtalo de nuevo.",
+  linea: "No pudimos actualizar el carro. Inténtalo de nuevo.",
+}
 ---
 
 <Base titulo="Carro">
   <h1>Tu carro</h1>
+  {error && mensajes[error] && <p class="aviso error" role="alert">{mensajes[error]}</p>}
   {
     !carro || items.length === 0 ? (
       <p class="suave">Tu carro está vacío. <a href="/">Ver productos</a></p>

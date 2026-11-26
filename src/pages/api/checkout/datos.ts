@@ -20,9 +20,19 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
     phone: texto(f, "phone", 40),
     country_code: PAIS.toLowerCase(),
   }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !direccion.first_name || !direccion.address_1 || !direccion.city) {
+  if (
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+    !direccion.first_name ||
+    !direccion.last_name ||
+    !direccion.address_1 ||
+    !direccion.city
+  ) {
     return redirect("/checkout?error=datos", 303)
   }
-  await sdk.store.cart.update(carro.id, { email, shipping_address: direccion, billing_address: direccion })
+  try {
+    await sdk.store.cart.update(carro.id, { email, shipping_address: direccion, billing_address: direccion })
+  } catch {
+    return redirect("/checkout?editar=datos&error=guardar", 303)
+  }
   return redirect("/checkout", 303)
 }
