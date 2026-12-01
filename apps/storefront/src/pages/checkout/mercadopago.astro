@@ -1,6 +1,7 @@
 ---
 import { completeMercadoPagoReturn, isMercadoPago } from "@ia-erp/medusa-mercadopago-storefront/core"
 import Base from "../../layouts/Base.astro"
+import { guardarPedidoReciente } from "../../lib/iaerp"
 import { sdkMercadoPago } from "../../lib/mercadopago"
 import { COOKIE_CARRO, borrarCarro, leerCarro } from "../../lib/tienda"
 
@@ -26,6 +27,7 @@ if (!Astro.cookies.get(COOKIE_CARRO)?.value) {
 
   const r = await completeMercadoPagoReturn({ sdk: sdkMercadoPago, cartId: carro.id, attempts: 2, delayMs: 1500 })
   if (r.type === "order") {
+    guardarPedidoReciente(Astro.cookies, r.order.id, r.order.email ?? carro.email ?? "")
     borrarCarro(Astro.cookies)
     return Astro.redirect(`/pedido/${r.order.id}`)
   }

@@ -33,7 +33,7 @@ export async function region(): Promise<HttpTypes.StoreRegion> {
 }
 
 export const CAMPOS_CARRO =
-  "id,region_id,email,currency_code,total,subtotal,shipping_total,tax_total,item_total,completed_at," +
+  "id,region_id,email,currency_code,total,subtotal,shipping_total,tax_total,item_total,completed_at,metadata," +
   "*items,*items.variant,*items.product,*shipping_address,*shipping_methods," +
   "*payment_collection,*payment_collection.payment_sessions"
 

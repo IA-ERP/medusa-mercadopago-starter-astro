@@ -1,5 +1,6 @@
 ---
 import Base from "../../layouts/Base.astro"
+import { estadoDtePedido, leerCorreoPedidoAutorizado } from "../../lib/iaerp"
 import { sdk } from "../../lib/medusa"
 import { dinero } from "../../lib/formato"
 
@@ -14,6 +15,12 @@ try {
   return new Response(null, { status: 404 })
 }
 const m = (n: number | null | undefined) => dinero(n ?? 0, pedido.currency_code)
+const correoAutorizado = leerCorreoPedidoAutorizado(Astro.cookies, id)
+const dteEstado = await estadoDtePedido(id, correoAutorizado)
+const puedeDescargarPdf = Boolean(correoAutorizado)
+const dteEmitido = dteEstado?.dte && "folio" in dteEstado.dte ? dteEstado.dte : null
+const dteError = dteEstado?.dte && "estado" in dteEstado.dte ? dteEstado.dte : null
+const etiquetaTipo = (tipo: number) => (tipo === 33 ? "Factura electrónica" : "Boleta electrónica")
 ---
 
 <Base titulo="Pedido confirmado">
@@ -32,10 +39,46 @@ const m = (n: number | null | undefined) => dinero(n ?? 0, pedido.currency_code)
       <div class="fila suave"><span>Envío</span><span>{m(pedido.shipping_total)}</span></div>
       <div class="fila total"><span>Total pagado</span><span>{m(pedido.total)}</span></div>
     </div>
+
+    {dteEstado?.enabled && (
+      <section class="tarjeta dte-card">
+        <h2>Documento tributario (SII)</h2>
+        {dteEmitido ? (
+          <>
+            <p class="dte-resumen">
+              <strong>{etiquetaTipo(dteEmitido.tipo_dte)} N° {dteEmitido.folio}</strong>
+              {dteEmitido.modo === "test" && <span class="badge-test">Sandbox</span>}
+            </p>
+            <p class="suave">Emitido el {dteEmitido.fecha_emision} · Estado: {dteEmitido.estado_sii}</p>
+            {puedeDescargarPdf && (
+              <div>
+                <a class="boton" href={`/api/pedido/${id}/dte.pdf`} target="_blank" rel="noopener noreferrer">
+                  Descargar PDF tributario
+                </a>
+              </div>
+            )}
+          </>
+        ) : dteError ? (
+          <p class="suave">
+            Tu documento tributario está en revisión ({dteError.codigo}). Te lo enviaremos por correo en cuanto quede emitido.
+          </p>
+        ) : (
+          <p class="suave">
+            Estamos emitiendo tu documento tributario electrónico.{" "}
+            <a class="enlace" href={`/pedido/${id}`}>Actualizar estado</a>
+          </p>
+        )}
+      </section>
+    )}
+
     <a class="boton" href="/">Seguir comprando</a>
   </div>
 </Base>
 
 <style>
   .pedido { max-width: 36rem; margin: 0 auto; display: grid; gap: 1rem; }
+  .dte-card { display: grid; gap: .5rem; }
+  .dte-card h2 { font-size: 1.05rem; margin: 0; }
+  .dte-resumen { margin: 0; display: flex; align-items: center; gap: .5rem; }
+  .badge-test { background: #fef3c7; color: #92400e; border-radius: 999px; font-size: .72rem; padding: .12rem .5rem; font-weight: 600; }
 </style>

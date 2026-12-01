@@ -4,11 +4,14 @@ import { carroActual, cantidadItems } from "../lib/tienda"
 
 interface Props {
   titulo?: string
+  descripcion?: string
   sinCarro?: boolean
 }
-const { titulo, sinCarro } = Astro.props
+const { titulo, descripcion, sinCarro } = Astro.props
 const carro = sinCarro ? null : await carroActual(Astro.cookies).catch(() => null)
 const n = cantidadItems(carro)
+const metaDesc = descripcion ?? `Compra en línea en ${NOMBRE_TIENDA} con Mercado Pago.`
+const canonicalUrl = `${Astro.url.origin}${Astro.url.pathname}`
 ---
 
 <!doctype html>
@@ -17,6 +20,8 @@ const n = cantidadItems(carro)
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{titulo ? `${titulo} · ${NOMBRE_TIENDA}` : NOMBRE_TIENDA}</title>
+    <meta name="description" content={metaDesc} />
+    <link rel="canonical" href={canonicalUrl} />
     <slot name="head" />
   </head>
   <body>

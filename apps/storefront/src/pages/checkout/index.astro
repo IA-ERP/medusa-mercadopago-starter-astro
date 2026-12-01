@@ -1,12 +1,19 @@
 ---
 import Base from "../../layouts/Base.astro"
 import Resumen from "../../components/Resumen.astro"
+import { estadoIaErp, type SolicitudDteStorefront } from "../../lib/iaerp"
 import { sdk } from "../../lib/medusa"
 import { carroActual } from "../../lib/tienda"
 import { dinero } from "../../lib/formato"
 
 const carro = await carroActual(Astro.cookies)
 if (!carro || !(carro.items?.length ?? 0)) return Astro.redirect("/carro")
+
+const iaerp = await estadoIaErp()
+const solicitudGuardada = (carro.metadata as Record<string, unknown> | null)?.iaerp_dte_request as
+  | SolicitudDteStorefront
+  | undefined
+const tipoDteActual: 39 | 33 = solicitudGuardada?.tipo_dte === 33 ? 33 : 39
 
 const editar = Astro.url.searchParams.get("editar")
 const error = Astro.url.searchParams.get("error")
@@ -25,6 +32,7 @@ const opciones =
 
 const mensajes: Record<string, string> = {
   datos: "Revisa tu correo y dirección: faltan datos obligatorios.",
+  factura: "Revisa los datos de Factura electrónica: RUT válido, razón social, giro, dirección y comuna son obligatorios.",
   envio: "No pudimos guardar el envío elegido. Elige otra opción.",
   guardar: "No pudimos guardar tus datos. Inténtalo de nuevo.",
   rechazado: "Mercado Pago no aprobó el pago. Puedes intentarlo de nuevo con otra tarjeta u otro medio de pago.",
@@ -51,11 +59,71 @@ const mensajes: Record<string, string> = {
               <label>Ciudad o comuna<input name="city" required autocomplete="address-level2" value={d?.city ?? ""} /></label>
               <label>Región o provincia<input name="province" autocomplete="address-level1" value={d?.province ?? ""} /></label>
               <label>Código postal<input name="postal_code" autocomplete="postal-code" value={d?.postal_code ?? ""} /></label>
+
+              {iaerp.enabled && (
+                <fieldset class="dte-bloque">
+                  <legend>
+                    Documento tributario (SII)
+                    {iaerp.mode === "test" && <span class="badge-test">Sandbox</span>}
+                  </legend>
+                  <div class="dte-radios">
+                    <label class="opcion">
+                      <input type="radio" name="tipo_dte" value="39" checked={tipoDteActual === 39} />
+                      <span>Boleta electrónica</span>
+                    </label>
+                    <label class="opcion">
+                      <input type="radio" name="tipo_dte" value="33" checked={tipoDteActual === 33} />
+                      <span>Factura electrónica (empresa)</span>
+                    </label>
+                  </div>
+                  <div class="campos dte-factura" id="campos-factura" data-activo={tipoDteActual === 33 ? "true" : "false"}>
+                    <label>
+                      RUT empresa
+                      <div class="rut-fila">
+                        <input
+                          name="dte_rut"
+                          id="dte_rut"
+                          placeholder="76.123.456-0"
+                          maxlength="16"
+                          value={solicitudGuardada?.rut ?? ""}
+                        />
+                        <button type="button" class="boton-sec" id="buscar-sii">Buscar en SII</button>
+                      </div>
+                      <small class="suave" id="sii-estado" aria-live="polite"></small>
+                    </label>
+                    <label>
+                      Razón social
+                      <input name="dte_razon_social" id="dte_razon_social" maxlength="100" value={solicitudGuardada?.razon_social ?? ""} />
+                    </label>
+                    <label>
+                      Giro
+                      <input name="dte_giro" id="dte_giro" maxlength="40" value={solicitudGuardada?.giro ?? ""} />
+                    </label>
+                    <label>
+                      Dirección tributaria
+                      <input name="dte_direccion" id="dte_direccion" maxlength="70" value={solicitudGuardada?.direccion ?? d?.address_1 ?? ""} />
+                    </label>
+                    <label>
+                      Comuna tributaria
+                      <input name="dte_comuna" id="dte_comuna" maxlength="20" value={solicitudGuardada?.comuna ?? d?.city ?? ""} />
+                    </label>
+                  </div>
+                </fieldset>
+              )}
+
               <div><button class="boton" type="submit">Continuar</button></div>
             </form>
           ) : (
             <p class="suave">
               {carro.email} · {d?.first_name} {d?.last_name}, {d?.address_1}, {d?.city}
+              {iaerp.enabled && (
+                <span>
+                  {" · "}
+                  {tipoDteActual === 33
+                    ? `Factura electrónica (${solicitudGuardada?.rut ?? ""})`
+                    : "Boleta electrónica"}
+                </span>
+              )}
               <a class="enlace" href="/checkout?editar=datos">Cambiar</a>
             </p>
           )
@@ -112,6 +180,62 @@ const mensajes: Record<string, string> = {
   </div>
 </Base>
 
+{iaerp.enabled && paso === "datos" && (
+  <script is:inline>
+    (() => {
+      const radios = document.querySelectorAll('input[name="tipo_dte"]');
+      const bloque = document.getElementById("campos-factura");
+      const reqIds = ["dte_rut", "dte_razon_social", "dte_giro", "dte_direccion", "dte_comuna"];
+      const sync = () => {
+        const esFactura = document.querySelector('input[name="tipo_dte"]:checked')?.value === "33";
+        if (!bloque) return;
+        bloque.hidden = !esFactura;
+        for (const id of reqIds) {
+          const el = document.getElementById(id);
+          if (el) el.required = esFactura;
+        }
+      };
+      radios.forEach((r) => r.addEventListener("change", sync));
+      sync();
+
+      const btn = document.getElementById("buscar-sii");
+      const estado = document.getElementById("sii-estado");
+      btn?.addEventListener("click", async () => {
+        const rutEl = document.getElementById("dte_rut");
+        const rut = (rutEl?.value || "").trim();
+        if (!rut) {
+          if (estado) estado.textContent = "Ingresa el RUT primero.";
+          return;
+        }
+        btn.disabled = true;
+        if (estado) estado.textContent = "Consultando datos SII…";
+        try {
+          const res = await fetch(`/api/iaerp/contribuyente?rut=${encodeURIComponent(rut)}`);
+          const data = await res.json();
+          if (!res.ok) {
+            if (estado) estado.textContent = data.message || "No se encontró el RUT.";
+            return;
+          }
+          if (rutEl && data.rut) rutEl.value = data.rut;
+          const rs = document.getElementById("dte_razon_social");
+          const giro = document.getElementById("dte_giro");
+          const dir = document.getElementById("dte_direccion");
+          const com = document.getElementById("dte_comuna");
+          if (rs && data.razon_social) rs.value = data.razon_social;
+          if (giro && data.giro) giro.value = data.giro;
+          if (dir && data.direccion) dir.value = data.direccion;
+          if (com && data.comuna) com.value = data.comuna;
+          if (estado) estado.textContent = "Datos precargados desde el SII.";
+        } catch {
+          if (estado) estado.textContent = "No se pudo consultar el SII en este momento.";
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    })();
+  </script>
+)}
+
 <style>
   .checkout { display: grid; gap: 2rem; grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem); align-items: start; }
   @media (max-width: 760px) { .checkout { grid-template-columns: 1fr; } }
@@ -120,4 +244,13 @@ const mensajes: Record<string, string> = {
   .opciones { display: grid; gap: .6rem; }
   .opcion { display: grid; grid-template-columns: auto 1fr auto; gap: .75rem; align-items: center; border: 1px solid var(--borde); border-radius: .5rem; padding: .7rem .9rem; font-size: 1rem; }
   .enlace { margin-left: .5rem; }
+  .dte-bloque { grid-column: 1 / -1; border: 1px solid var(--borde); border-radius: .6rem; padding: 1rem; margin: .25rem 0 0; display: grid; gap: .9rem; }
+  .dte-bloque legend { font-weight: 600; padding: 0 .4rem; font-size: .95rem; display: flex; align-items: center; gap: .45rem; }
+  .dte-radios { display: grid; gap: .6rem; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); }
+  .dte-factura[hidden] { display: none; }
+  .rut-fila { display: flex; gap: .5rem; }
+  .rut-fila input { flex: 1; min-width: 0; }
+  .boton-sec { background: #fff; color: var(--tinta); border: 1px solid var(--borde); border-radius: .5rem; padding: .55rem .8rem; font: inherit; font-size: .88rem; cursor: pointer; white-space: nowrap; }
+  .boton-sec:disabled { opacity: .6; cursor: wait; }
+  .badge-test { background: #fef3c7; color: #92400e; border-radius: 999px; font-size: .72rem; padding: .12rem .5rem; font-weight: 600; }
 </style>
