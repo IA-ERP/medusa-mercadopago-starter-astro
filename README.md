@@ -15,7 +15,8 @@ servidor: casi sin JavaScript en el navegador, rápida y funciona aunque el Java
 
 - **Backend** (`apps/backend`): Medusa 2.23 con el plugin
   [`@ia-erp/medusa-payment-mercadopago`](https://www.npmjs.com/package/@ia-erp/medusa-payment-mercadopago), un proveedor
-  por país (`pp_mercadopago_cl`, `pp_mercadopago_ar`, …), la pantalla **Configuración → Mercado Pago** del admin e
+  por país (`pp_mercadopago_cl`, `pp_mercadopago_ar`, …), la pantalla **Configuración → Mercado Pago** del admin,
+  envíos opcionales con [`@ia-erp/medusa-fulfillment-zipnova`](https://www.npmjs.com/package/@ia-erp/medusa-fulfillment-zipnova) (`AR`, `CL`, `MX`) e
   integración opcional de **Facturación Electrónica SII Chile con IA ERP** ([`docs.ia-erp.cl`](https://docs.ia-erp.cl)).
   Es el mismo backend del [starter de Next.js](https://github.com/IA-ERP/medusa-mercadopago-starter-nextjs).
 - **Tienda** (`apps/storefront`), en Astro:
@@ -68,6 +69,15 @@ Si vendes en Chile (`PAIS=cl`) y defines `IAERP_DTE_API_KEY` en `apps/backend/.e
 - **Descarga protegida del PDF timbrado** desde la confirmación del pedido (`/api/pedido/<id>/dte.pdf`, restringida al comprador).
 
 Para probar sin tocar el SII ni consumir folios CAF, usa una llave Sandbox (`sk_test_…`). Documentación completa: [docs.ia-erp.cl](https://docs.ia-erp.cl) · Estado del servicio: [status.ia-erp.cl](https://status.ia-erp.cl).
+
+### Envíos con Zipnova — AR, CL y MX (opcional)
+
+El starter incluye [`@ia-erp/medusa-fulfillment-zipnova`](https://www.npmjs.com/package/@ia-erp/medusa-fulfillment-zipnova) (cotización en vivo, multicourier, flota propia, creación y cancelación de envíos). Para activarlo, define en `apps/backend/.env`:
+
+- `ZIPNOVA_COUNTRY` (`AR`, `CL` o `MX`), `ZIPNOVA_ACCOUNT_ID`, `ZIPNOVA_ORIGIN_ID`
+- `ZIPNOVA_API_TOKEN` + `ZIPNOVA_API_SECRET` (o `ZIPNOVA_ACCESS_TOKEN` para OAuth2)
+
+Luego agrega `fp_zipnova_<país>` en las opciones de envío desde el admin de Medusa. Si no defines esas variables, el starter sigue operando con el proveedor manual sin cambios.
 
 ### Variables de la tienda (`apps/storefront/.env`)
 
